@@ -1,0 +1,34 @@
+rules_version = '2';
+
+// The app has no sign-in yet, so anyone who can open the site can read, add
+// and remove movies. Writes are validated so the collection can't be filled
+// with junk. Tighten these once auth/rooms land.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isShortString(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function isValidMovie(m) {
+      return m.keys().hasOnly(['title', 'genre', 'runtime', 'added_by', 'priority',
+                               'poster_url', 'tmdb_id', 'release_year', 'created_at'])
+        && isShortString(m.title, 200) && m.title.size() > 0
+        && m.priority in ['high', 'medium', 'low']
+        && isShortString(m.created_at, 40)
+        && isShortString(m.get('genre', ''), 200)
+        && isShortString(m.get('runtime', ''), 40)
+        && isShortString(m.get('added_by', ''), 60)
+        && isShortString(m.get('poster_url', ''), 500)
+        && isShortString(m.get('tmdb_id', ''), 20)
+        && isShortString(m.get('release_year', ''), 10);
+    }
+
+    match /movies/{movieId} {
+      allow read: if true;
+      allow delete: if true;
+      allow create: if isValidMovie(request.resource.data);
+      allow update: if false;
+    }
+  }
+}
